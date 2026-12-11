@@ -3306,6 +3306,9 @@ class ProviderRepository(private val context: Context) {
                                 .getOrNull()
                                 ?.let { o.put("extraBodyParams", it) }
                         }
+                        entry.overrides.userPromptFragment?.takeIf { it.isNotBlank() }?.let {
+                            o.put("userPromptFragment", it)
+                        }
                         val bitfield = modalityBitfieldFromLists(
                             entry.overrides.inputModalities,
                             entry.overrides.outputModalities,
@@ -3833,6 +3836,8 @@ class ProviderRepository(private val context: Context) {
                                     as? kotlinx.serialization.json.JsonObject
                             }.getOrNull()
                         },
+                        userPromptFragment = overridesObj.optString("userPromptFragment", "")
+                            .trim().takeIf { it.isNotEmpty() },
                     )
                 } else {
                     ModelOverrides()

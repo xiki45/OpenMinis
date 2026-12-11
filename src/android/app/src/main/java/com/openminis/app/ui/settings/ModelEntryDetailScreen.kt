@@ -76,6 +76,16 @@ fun ModelEntryDetailScreen(
     // default on a control with no empty state. See the save block below.
     var thinkingTouched by remember { mutableStateOf(false) }
     var isHidden by remember { mutableStateOf(entry.isHidden) }
+    // [T-system-prompt-fragment] Per-model user prompt fragment, persisted in
+    // ModelOverrides.userPromptFragment (projected onto LLMModel via
+    // ModelEntry.model) so catalog refreshes, backup merge and Reset all handle
+    // it cleanly; blank clears it on save.
+    var userPromptFragment by remember {
+        mutableStateOf(overrides.userPromptFragment ?: baseModel.userPromptFragment ?: "")
+    }
+    var userPromptFragmentTouched by remember { mutableStateOf(false) }
+    val userPromptFragmentOverLimit =
+        com.openminis.app.agent.SystemPromptProseStore.isOverLimit(userPromptFragment)
     var showQuickTest by remember { mutableStateOf(false) }
 
     // Modality state — derive from override-or-base so the toggles reflect
@@ -167,6 +177,8 @@ fun ModelEntryDetailScreen(
                         inputModalitiesTouched = inputModalitiesTouched,
                         outputModalities = newOutputs,
                         outputModalitiesTouched = outputModalitiesTouched,
+                        userPromptFragmentText = userPromptFragment,
+                        userPromptFragmentTouched = userPromptFragmentTouched,
                     )
                     val updated = if (entry.isCustom) {
                         entry.copy(baseModel = baseModel.copy(id = modelId), overrides = newOverrides, isHidden = isHidden)
@@ -176,6 +188,7 @@ fun ModelEntryDetailScreen(
                     providerRepository.updateEntry(updated)
                     onBack()
                 },
+                enabled = !userPromptFragmentOverLimit,
                 modifier = Modifier.padding(end = 8.dp),
             ) { Text(stringResource(R.string.common_save)) }
         },
@@ -255,6 +268,53 @@ fun ModelEntryDetailScreen(
                 onCheckedChange = { thinkingEnabled = it; thinkingTouched = true },
                 showDivider = false,
             )
+        }
+
+        // ── System prompt fragment ──────────────────────────────────────
+        // [T-system-prompt-fragment] Appended at the tail of this model's
+        // system prompt at send time; swapped by ChatViewModel.systemPromptFor
+        // on a mid-turn model switch.
+        SettingsSection(
+            header = stringResource(R.string.modeldetail_section_user_prompt_fragment),
+            footer = stringResource(R.string.modeldetail_user_prompt_fragment_footer),
+        ) {
+            SettingsCardBlock {
+                com.openminis.app.ui.components.DocumentEditorField(
+                    value = userPromptFragment,
+                    onValueChange = {
+                        userPromptFragment = it
+                        userPromptFragmentTouched = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = FontFamily.Monospace,
+                    ),
+                    placeholder = stringResource(R.string.modeldetail_user_prompt_fragment_placeholder),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                    outlined = true,
+                    ownScroll = false,
+                    minHeight = 110.dp,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = if (userPromptFragmentOverLimit) {
+                        stringResource(
+                            R.string.system_prompt_over_limit,
+                            userPromptFragment.length,
+                            com.openminis.app.agent.SystemPromptProseStore.CHAR_LIMIT,
+                        )
+                    } else {
+                        stringResource(
+                            R.string.system_prompt_count_chars,
+                            userPromptFragment.length,
+                            com.openminis.app.agent.SystemPromptProseStore.CHAR_LIMIT,
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (userPromptFragmentOverLimit) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         // ── Visibility ──────────────────────────────────────────────────
@@ -410,6 +470,8 @@ internal fun buildModelOverrides(
     inputModalitiesTouched: Boolean,
     outputModalities: List<String>,
     outputModalitiesTouched: Boolean,
+    userPromptFragmentText: String = existing.userPromptFragment ?: "",
+    userPromptFragmentTouched: Boolean = false,
 ): ModelOverrides = ModelOverrides(
     displayName = if (displayNameTouched) {
         displayNameText.trim().takeIf { it.isNotEmpty() }
@@ -434,4 +496,9 @@ internal fun buildModelOverrides(
     topP = existing.topP,
     customHeaders = existing.customHeaders,
     extraBodyParams = existing.extraBodyParams,
+    userPromptFragment = if (userPromptFragmentTouched) {
+        userPromptFragmentText.trim().takeIf { it.isNotEmpty() }
+    } else {
+        existing.userPromptFragment
+    },
 )

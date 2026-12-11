@@ -429,6 +429,12 @@ data class ModelOverrides(
     val customHeaders: Map<String, String>? = null,
     /** Raw JSON merged into the request body for provider-specific knobs. */
     val extraBodyParams: JsonObject? = null,
+    // [T-system-prompt-fragment] Per-model user-authored prompt fragment
+    // appended at the tail of this model's system prompt. Stored in
+    // ModelOverrides so catalog refreshes (replaceEntries), backup merge,
+    // JSON export/import and "Reset to Default" all handle it automatically,
+    // and projected onto LLMModel.userPromptFragment by ModelEntry.model.
+    val userPromptFragment: String? = null,
 ) {
     val isEmpty: Boolean
         get() = displayName == null
@@ -447,6 +453,7 @@ data class ModelOverrides(
             && topP == null
             && customHeaders == null
             && extraBodyParams == null
+            && userPromptFragment == null
 }
 
 @Serializable
@@ -566,6 +573,7 @@ data class ModelEntry(
                     ?.let { it.normalizeModalities() ?: emptyList() } ?: effIn,
                 outputModalities = overrides.outputModalities
                     ?.let { it.normalizeModalities() ?: emptyList() } ?: effOut,
+                userPromptFragment = overrides.userPromptFragment ?: baseModel.userPromptFragment,
             )
         }
 

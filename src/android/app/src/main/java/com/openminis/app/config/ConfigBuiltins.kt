@@ -60,6 +60,7 @@ internal object ConfigBuiltins {
         registerProviderCollections(r, context, providerRepo, envVarRepo)
         registerDefaults(r, providerRepo)
         registerSoul(r, context)
+        registerSystemPromptProse(r, context)
         registerMemory(r, context)
         registerNetwork(r, context, envVarRepo)
         registerAgentTools(r, context)
@@ -1603,6 +1604,127 @@ internal object ConfigBuiltins {
                     }
                     val cur = loadCurrent()
                     saveCurrent(cur.copy(body = raw))
+                },
+            )
+        )
+    }
+
+    // [T-system-prompt-prose] The editable static prose of the agent system
+    // prompt, persisted as SYSTEM_PROMPT.md beside SOUL.md / GLOBAL.md.
+    // Deliberate differences from `soul.body` above:
+    //   - No prompt-injection rejection and no SOUL length cap. This field
+    //     IS the system prompt; the device owner confirms every write
+    //     through the SENSITIVE confirmation sheet, which is the guard.
+    //     Rejecting "ignore previous instructions"-style lines here would
+    //     make whole classes of legitimate owner-authored prompts
+    //     unwritable. The only limit is SystemPromptProseStore.CHAR_LIMIT.
+    //   - Writing the shipped default (or blank) clears the override file,
+    //     so the built-in prose resumes — same contract as the Settings
+    //     page's Restore Default.
+    // The {{TOOL_BULLETS}} / {{MINIS_URL_NOTE}} / {{MODEL_USE_DELEGATE_NOTE}} /
+    // {{SCHEDULED_DELEGATE_NOTE}} / {{MEMORY_SYSTEM_SECTION}} tokens are
+    // app-owned dynamic segments spliced in at prompt-build time; they must
+    // be kept in the text (SystemPromptProseStore.assemble re-appends them
+    // at the end if an edit removes one).
+    private fun registerSystemPromptProse(r: ConfigRegistry, context: Context) {
+        r.register(
+            ClosureField(
+                path = "system_prompt.prose",
+                displayName = "System prompt prose",
+                description = "The static prose block of the agent system prompt (runtime guidance, shared-directory listing, minis:// scheme, file-creation guidelines, tool-call style, tone, Android framework commands, env-var rules, scheduled tasks). Fully replacing it is supported; cap is ${com.openminis.app.agent.SystemPromptProseStore.CHAR_LIMIT} chars. Keep the {{TOOL_BULLETS}}, {{MINIS_URL_NOTE}}, {{MODEL_USE_DELEGATE_NOTE}}, {{SCHEDULED_DELEGATE_NOTE}} and {{MEMORY_SYSTEM_SECTION}} tokens in place — the app splices the live tool list and dynamic notes in there. Writing the shipped default (or an empty string) clears the override and restores the built-in prose.",
+                // No schema maxLength: the writer enforces CHAR_LIMIT with
+                // a precise InvalidValue instead.
+                valueSchema = ConfigSchema.Str(),
+                risk = ConfigRisk.SENSITIVE,
+                revertable = true,
+                readable = ConfigReadable(ConfigValueFormatter.LongText, label = "System prompt prose"),
+                reader = {
+                    ConfigValue.Str(
+                        com.openminis.app.agent.SystemPromptProseStore.loadRaw(context)
+                            ?: com.openminis.app.agent.SystemPromptProseStore.DEFAULT_CONTENT
+                    )
+                },
+                writer = { v ->
+                    val raw = (v as? ConfigValue.Str)?.value
+                        ?: throw ConfigError.TypeMismatch("string")
+                    if (com.openminis.app.agent.SystemPromptProseStore.isOverLimit(raw)) {
+                        throw ConfigError.InvalidValue(
+                            "Over limit: ${raw.length} chars exceeds cap of ${com.openminis.app.agent.SystemPromptProseStore.CHAR_LIMIT}."
+                        )
+                    }
+                    // Blank / shipped-default clears the override (SystemPromptProseStore.save).
+                    com.openminis.app.agent.SystemPromptProseStore.save(context, raw)
+                },
+            )
+        )
+
+        // [T-system-prompt-inject] Phase 2: the append-only inject segment
+        // and its preset library. Same trust boundary as system_prompt.prose
+        // above (SENSITIVE confirmation is the guard; CHAR_LIMIT is the only
+        // cap). Writing `inject` directly makes the segment custom (clears
+        // the active-preset pointer); writing `active_preset` copies that
+        // preset into the segment. Preset CRUD itself lives in Settings ->
+        // System Prompt (and plain files under memory/prompts/, reachable
+        // from the shell) — these two fields are the runtime surface.
+        r.register(
+            ClosureField(
+                path = "system_prompt.inject",
+                displayName = "System prompt inject segment",
+                description = "Append-only segment spliced into the system prompt right after the Soul identity and before the prose, main agent only. Empty clears it (and clears the active preset). Cap is ${com.openminis.app.agent.SystemPromptProseStore.CHAR_LIMIT} chars. This rides on top of the shipped/effective prose, so prefer it over system_prompt.prose for persona/behaviour overlays that should survive app updates.",
+                valueSchema = ConfigSchema.Str(),
+                risk = ConfigRisk.SENSITIVE,
+                revertable = true,
+                readable = ConfigReadable(ConfigValueFormatter.LongText, label = "System prompt inject segment"),
+                reader = {
+                    ConfigValue.Str(
+                        com.openminis.app.agent.PromptInjectStore.loadInjectRaw(context) ?: ""
+                    )
+                },
+                writer = { v ->
+                    val raw = (v as? ConfigValue.Str)?.value
+                        ?: throw ConfigError.TypeMismatch("string")
+                    if (com.openminis.app.agent.SystemPromptProseStore.isOverLimit(raw)) {
+                        throw ConfigError.InvalidValue(
+                            "Over limit: ${raw.length} chars exceeds cap of ${com.openminis.app.agent.SystemPromptProseStore.CHAR_LIMIT}."
+                        )
+                    }
+                    com.openminis.app.agent.PromptInjectStore.saveInject(context, raw)
+                },
+            )
+        )
+
+        r.register(
+            ClosureField(
+                path = "system_prompt.active_preset",
+                displayName = "Active prompt preset",
+                description = "Id of the enabled preset from the prompt library (Settings -> System Prompt -> Presets, files in memory/prompts/<id>.md). Setting it copies that preset into the inject segment. Empty string disables the preset and clears the inject segment. Editing system_prompt.inject directly clears this pointer (the segment becomes custom).",
+                valueSchema = ConfigSchema.Str(maxLength = 64),
+                risk = ConfigRisk.SENSITIVE,
+                // Not revertable: writing "" clears PROMPT_INJECT.md, so reverting a
+                // transition from a custom inject segment (active_preset == "") to a
+                // preset would delete the user's custom inject instead of restoring it.
+                revertable = false,
+                readable = ConfigReadable(ConfigValueFormatter.Text(), label = "Active prompt preset"),
+                reader = {
+                    ConfigValue.Str(
+                        com.openminis.app.agent.PromptInjectStore.activePresetId(context) ?: ""
+                    )
+                },
+                writer = { v ->
+                    val raw = (v as? ConfigValue.Str)?.value
+                        ?: throw ConfigError.TypeMismatch("string")
+                    val id = raw.trim()
+                    if (id.isEmpty()) {
+                        com.openminis.app.agent.PromptInjectStore.resetInject(context)
+                    } else if (!com.openminis.app.agent.PromptInjectStore.isValidPresetId(id) ||
+                        !com.openminis.app.agent.PromptInjectStore.usePreset(context, id)
+                    ) {
+                        val available = com.openminis.app.agent.PromptInjectStore
+                            .listPresetIds(context).joinToString(", ")
+                        throw ConfigError.InvalidValue(
+                            "Unknown preset '$id'. Available presets: ${available.ifBlank { "(none — create one in Settings -> System Prompt)" }}"
+                        )
+                    }
                 },
             )
         )

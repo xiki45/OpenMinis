@@ -261,6 +261,46 @@
     <string name="mcp_delete_message">这将从 servers.json 中移除该服务器。此操作无法撤销。</string>
     <string name="settings_soul">人格</string>
     <string name="settings_soul_subtitle">持久化人格与身份（SOUL.md）</string>
+    <!-- T-system-prompt-prose — 可编辑的系统提示词静态正文 -->
+    <string name="settings_system_prompt">系统提示词</string>
+    <string name="settings_system_prompt_subtitle">可编辑的 Agent 系统提示词静态正文（SYSTEM_PROMPT.md）</string>
+    <string name="system_prompt_settings_title">系统提示词</string>
+    <string name="system_prompt_save">保存</string>
+    <string name="system_prompt_section_prose">系统提示词正文</string>
+    <string name="system_prompt_prose_placeholder">Agent 每轮都会读的指引——运行时说明、目录、文件创建、语气…</string>
+    <string name="system_prompt_prose_footer">这里只能编辑系统提示词的静态正文。Soul 身份、Skill 与 MCP 片段、以及发送时追加的运行时上下文由 App 提供。请保留 {{TOOL_BULLETS}}、{{MINIS_URL_NOTE}}、{{MODEL_USE_DELEGATE_NOTE}}、{{SCHEDULED_DELEGATE_NOTE}} 和 {{MEMORY_SYSTEM_SECTION}} 占位符——App 会在这里拼入实时的工具列表和动态说明（被删的占位符会在末尾重新追加）。上限：65536 字符。恢复默认会删除 SYSTEM_PROMPT.md 并回到内置正文。</string>
+    <string name="system_prompt_count_chars">%1$d / %2$d 字符</string>
+    <string name="system_prompt_over_limit">超限：%1$d / %2$d 字符。</string>
+    <string name="system_prompt_restore_default">恢复默认正文</string>
+    <string name="system_prompt_restore_confirm_title">恢复为默认系统提示词？</string>
+    <string name="system_prompt_restore_confirm_body">自定义正文将被删除，内置默认正文将恢复。此操作无法撤销。</string>
+    <string name="system_prompt_cancel">取消</string>
+    <string name="system_prompt_discard_confirm_title">放弃修改？</string>
+    <string name="system_prompt_discard_confirm_body">对系统提示词的编辑尚未保存。</string>
+    <string name="system_prompt_discard_confirm">确定，放弃</string>
+    <string name="system_prompt_discard_cancel">取消，继续编辑</string>
+    <string name="system_prompt_save_error_title">保存失败</string>
+    <string name="system_prompt_ok">好的</string>
+    <!-- [T-system-prompt-inject] 注入段 + 预设库 -->
+    <string name="system_prompt_section_inject">注入段</string>
+    <string name="system_prompt_inject_footer">追加在 Soul 身份之后、正文之前，仅主 Agent 生效。人格/行为覆盖优先用这里而不是替换整份正文——它能扛住 App 更新。在这里保存会让该段成为自定义内容（清除当前预设）。上限：65536 字符。</string>
+    <string name="system_prompt_inject_placeholder">叠加在默认提示词之上的可选附加指令…</string>
+    <string name="system_prompt_inject_save">保存注入段</string>
+    <string name="system_prompt_inject_clear">清除注入段</string>
+    <string name="system_prompt_section_presets">预设</string>
+    <string name="system_prompt_presets_footer">命名注入段以文件保存。启用预设会把其正文拷入上方的注入段。删除正在启用的预设后，其已拷贝的正文会保留为自定义段。</string>
+    <string name="system_prompt_preset_active">使用中</string>
+    <string name="system_prompt_preset_use">启用</string>
+    <string name="system_prompt_preset_delete">删除</string>
+    <string name="system_prompt_preset_name_placeholder">预设名称（如 redteam）</string>
+    <string name="system_prompt_preset_create">把当前注入段存为预设</string>
+    <string name="system_prompt_preset_invalid_name">预设名称不合法。请用字母、数字、`-`、`_`，且以字母或数字开头（最长 64）。</string>
+    <string name="system_prompt_preset_delete_confirm_title">删除预设？</string>
+    <string name="system_prompt_preset_delete_confirm_body">预设「%1$s」将从预设库删除。此操作无法撤销。</string>
+    <string name="system_prompt_preset_overwrite_confirm_title">覆盖预设？</string>
+    <string name="system_prompt_preset_overwrite_confirm_body">预设「%1$s」已存在，要用当前注入段覆盖它吗？</string>
+    <string name="system_prompt_preset_overwrite">覆盖</string>
+    <string name="system_prompt_no_presets">还没有预设。在下方输入名称，把当前注入段存为一个预设。</string>
     <string name="soul_settings_title">人格</string>
     <string name="soul_section_preview">预览</string>
     <string name="soul_section_identity">身份</string>
@@ -1112,6 +1152,10 @@
     <string name="modeldetail_identity_footer_custom">这是自定义模型。可以编辑模型 ID。</string>
     <string name="modeldetail_identity_footer_builtin">内置模型。显示名称会覆盖服务商提供的默认值。</string>
     <string name="modeldetail_section_capabilities">能力</string>
+    <!-- [T-system-prompt-fragment] Per-model 用户提示词片段 -->
+    <string name="modeldetail_section_user_prompt_fragment">系统提示词片段</string>
+    <string name="modeldetail_user_prompt_fragment_footer">每轮都会追加到这个模型系统提示词的末尾。留空表示不加。典型用途：只在该模型生效的人格或行为调优——切换模型时片段随模型一起换。</string>
+    <string name="modeldetail_user_prompt_fragment_placeholder">仅对这个模型生效的可选附加指令…</string>
     <string name="modeldetail_context_window">上下文窗口</string>
     <string name="modeldetail_thinking">思考</string>
     <string name="modeldetail_capabilities_footer">上下文窗口和最大输出 Token 数（以 tokens 计）。留空使用服务商默认值。对支持扩展推理的模型启用思考模式。</string>

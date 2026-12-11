@@ -63,6 +63,14 @@ data class LLMModel(
      * tier the catalog declares.
      */
     val serviceTiers: List<String>? = null,
+    // [T-system-prompt-fragment] Effective per-model user-authored prompt
+    // fragment appended at the very end of this model's system prompt
+    // (Settings -> provider -> model detail). Persisted in
+    // ModelOverrides.userPromptFragment (so catalog refreshes, backup merge,
+    // and Reset preserve/clear it properly) and projected onto this field by
+    // ModelEntry.model so every provider type carries it on `provider.model`.
+    // Nullable + defaulted so configs written before this field decode as null.
+    val userPromptFragment: String? = null,
 ) {
     companion object {
         // Anthropic — mirrors iOS LLMTypes.swift allAnthropic.

@@ -697,6 +697,12 @@ class BackupImporter(
             report.filesWritten += 1
             report.bytesWritten += file.length()
         }
+        if (report.filesWritten > 0) {
+            // Restoring memory files can replace SYSTEM_PROMPT.md / PROMPT_INJECT.md;
+            // drop the in-memory caches so restored prompts take effect immediately.
+            com.openminis.app.agent.SystemPromptProseStore.invalidate()
+            com.openminis.app.agent.PromptInjectStore.invalidate()
+        }
         return report
     }
 

@@ -302,6 +302,46 @@
     <!-- T-soul-md — SOUL.md personality / identity settings -->
     <string name="settings_soul">Soul</string>
     <string name="settings_soul_subtitle">Persistent personality and identity (SOUL.md)</string>
+    <!-- T-system-prompt-prose — editable static prose of the agent system prompt -->
+    <string name="settings_system_prompt">System Prompt</string>
+    <string name="settings_system_prompt_subtitle">Editable static prose of the agent\'s system prompt (SYSTEM_PROMPT.md)</string>
+    <string name="system_prompt_settings_title">System Prompt</string>
+    <string name="system_prompt_save">Save</string>
+    <string name="system_prompt_section_prose">System Prompt Prose</string>
+    <string name="system_prompt_prose_placeholder">Guidance the Agent reads on every turn — runtime notes, directories, file creation, tone…</string>
+    <string name="system_prompt_prose_footer">Only the static prose of the system prompt is editable here. The Soul identity, skill and MCP fragments, and the runtime context appended at send time are supplied by the app. Keep the {{TOOL_BULLETS}}, {{MINIS_URL_NOTE}}, {{MODEL_USE_DELEGATE_NOTE}}, {{SCHEDULED_DELEGATE_NOTE}} and {{MEMORY_SYSTEM_SECTION}} tokens in place — the app splices the live tool list and dynamic notes in there (a removed token is re-appended at the end). Cap: 65536 chars. Reset to Default deletes SYSTEM_PROMPT.md and restores the built-in prose.</string>
+    <string name="system_prompt_count_chars">%1$d / %2$d chars</string>
+    <string name="system_prompt_over_limit">Over limit: %1$d / %2$d chars.</string>
+    <string name="system_prompt_restore_default">Reset Prose to Default</string>
+    <string name="system_prompt_restore_confirm_title">Reset to default system prompt?</string>
+    <string name="system_prompt_restore_confirm_body">Your custom prose will be deleted and the built-in default resumes. This cannot be undone.</string>
+    <string name="system_prompt_cancel">Cancel</string>
+    <string name="system_prompt_discard_confirm_title">Discard changes?</string>
+    <string name="system_prompt_discard_confirm_body">Your edits to the system prompt have not been saved.</string>
+    <string name="system_prompt_discard_confirm">OK, Discard</string>
+    <string name="system_prompt_discard_cancel">Cancel, Keep Editing</string>
+    <string name="system_prompt_save_error_title">Couldn\'t save</string>
+    <string name="system_prompt_ok">OK</string>
+    <!-- [T-system-prompt-inject] Append segment + preset library -->
+    <string name="system_prompt_section_inject">Inject Segment</string>
+    <string name="system_prompt_inject_footer">Appended right after the Soul identity, before the prose above, main agent only. Prefer this over replacing the whole prose for persona/behaviour overlays — it survives app updates. Saving here makes the segment custom (clears the active preset). Cap: 65536 chars.</string>
+    <string name="system_prompt_inject_placeholder">Optional extra instructions layered over the default prompt…</string>
+    <string name="system_prompt_inject_save">Save Inject</string>
+    <string name="system_prompt_inject_clear">Clear Inject</string>
+    <string name="system_prompt_section_presets">Presets</string>
+    <string name="system_prompt_presets_footer">Named inject segments stored as files. Enabling a preset copies it into the inject segment above. Deleting the active preset keeps its copied text as a custom segment.</string>
+    <string name="system_prompt_preset_active">Active</string>
+    <string name="system_prompt_preset_use">Use</string>
+    <string name="system_prompt_preset_delete">Delete</string>
+    <string name="system_prompt_preset_name_placeholder">Preset name (e.g. redteam)</string>
+    <string name="system_prompt_preset_create">Save Current as Preset</string>
+    <string name="system_prompt_preset_invalid_name">Invalid preset name. Use letters, digits, \'-\' and \'_\', starting with a letter or digit (64 max).</string>
+    <string name="system_prompt_preset_delete_confirm_title">Delete preset?</string>
+    <string name="system_prompt_preset_delete_confirm_body">Preset \'%1$s\' will be deleted from the library. This cannot be undone.</string>
+    <string name="system_prompt_preset_overwrite_confirm_title">Overwrite preset?</string>
+    <string name="system_prompt_preset_overwrite_confirm_body">Preset \'%1$s\' already exists. Overwrite it with the current inject segment?</string>
+    <string name="system_prompt_preset_overwrite">Overwrite</string>
+    <string name="system_prompt_no_presets">No presets yet. Type a name below and save the current inject segment as one.</string>
     <string name="soul_settings_title">Soul</string>
     <string name="soul_section_preview">Preview</string>
     <string name="soul_section_identity">Identity</string>
@@ -1211,6 +1251,10 @@
     <string name="modeldetail_identity_footer_custom">This is a custom model. The Model ID is editable.</string>
     <string name="modeldetail_identity_footer_builtin">Built-in model. Display Name overrides the provider default.</string>
     <string name="modeldetail_section_capabilities">Capabilities</string>
+    <!-- [T-system-prompt-fragment] Per-model user prompt fragment -->
+    <string name="modeldetail_section_user_prompt_fragment">System Prompt Fragment</string>
+    <string name="modeldetail_user_prompt_fragment_footer">Appended at the very end of this model\'s system prompt, every turn. Leave empty for none. Typical use: per-model persona or behaviour tuning that should only apply when this model is active — switching models swaps the fragment with the model.</string>
+    <string name="modeldetail_user_prompt_fragment_placeholder">Optional extra instructions for this model only…</string>
     <string name="modeldetail_context_window">Context Window</string>
     <string name="modeldetail_thinking">Thinking</string>
     <string name="modeldetail_capabilities_footer">Context window and max output tokens (in tokens). Leave empty to use provider defaults. Enable Thinking for models that support extended reasoning.</string>

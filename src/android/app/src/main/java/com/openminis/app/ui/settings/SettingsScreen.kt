@@ -105,6 +105,9 @@ fun SettingsScreen(
     // Agent Runtime section; default no-op for callers that haven't wired
     // the route yet.
     onSoulClick: () -> Unit = {},
+    // [T-system-prompt-prose] System Prompt settings page, listed directly
+    // below Soul. Default no-op for callers that haven't wired the route yet.
+    onSystemPromptClick: () -> Unit = {},
     onPermissionsClick: () -> Unit = {},
     onUsageClick: () -> Unit = {},
     onAppearanceClick: () -> Unit = {},
@@ -229,6 +232,14 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_soul),
                     subtitle = stringResource(R.string.settings_soul_subtitle),
                     onClick = onSoulClick,
+                )
+                // [T-system-prompt-prose] Directly below Soul.
+                SettingsItem(
+                    icon = Icons.Outlined.Description,
+                    iconColor = Color(0xFF00C7BE),
+                    title = stringResource(R.string.settings_system_prompt),
+                    subtitle = stringResource(R.string.settings_system_prompt_subtitle),
+                    onClick = onSystemPromptClick,
                 )
                 SettingsItem(
                     icon = Icons.Outlined.Psychology,
