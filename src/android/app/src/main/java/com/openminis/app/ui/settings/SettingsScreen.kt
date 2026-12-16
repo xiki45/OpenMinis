@@ -126,6 +126,14 @@ fun SettingsScreen(
     // About row below still has a TODO onClick in HEAD; future settings-bucket
     // work will wire this through.
     onAboutClick: () -> Unit = {},
+    /** [UI-261115-24] A registered extension section's row, by section id: opens its page. */
+    onExtensionClick: (String) -> Unit = {},
+    /**
+     * [FEAT-261103-01] On a pad the list stays on the left beside the page it
+     * opened; this names that page's row (the callback's name without
+     * "on"/"Click", e.g. "Providers") so the row shows as selected.
+     */
+    selectedRow: String? = null,
 ) {
     val context = LocalContext.current
     var showFeedbackSheet by remember { mutableStateOf(false) }
@@ -141,15 +149,12 @@ fun SettingsScreen(
                         )
                     }
                 },
+                colors = com.openminis.app.ui.components.glassTopBarColors(),
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState()),
-        ) {
+        // [UI-261113-16] The page runs behind the see-through top bar.
+        com.openminis.app.ui.components.GlassBarScrollColumn(padding = padding) {
             // -- LLM Providers --
             SettingsSection(
                 title = stringResource(R.string.settings_section_llm_providers),
@@ -161,6 +166,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_manage_providers),
                     subtitle = stringResource(R.string.settings_manage_providers_subtitle),
                     onClick = onProvidersClick,
+                    selected = selectedRow == "Providers",
                 )
                 SettingsItem(
                     icon = Icons.Outlined.Settings,
@@ -168,6 +174,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_model_groups),
                     subtitle = stringResource(R.string.settings_model_groups_subtitle),
                     onClick = onModelGroupsClick,
+                    selected = selectedRow == "ModelGroups",
                 )
                 SettingsItem(
                     icon = Icons.Outlined.BarChart,
@@ -175,6 +182,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_token_usage),
                     subtitle = stringResource(R.string.settings_token_usage_subtitle),
                     onClick = onUsageClick,
+                    selected = selectedRow == "Usage",
                     showDivider = false,
                 )
             }
@@ -187,6 +195,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_section_appearance),
                     subtitle = stringResource(R.string.settings_appearance_subtitle),
                     onClick = onAppearanceClick,
+                    selected = selectedRow == "Appearance",
                     showDivider = false,
                 )
             }
@@ -202,7 +211,26 @@ fun SettingsScreen(
             // connects to (MCP, env). Android had grown its own order simply by
             // appending each row as it landed, which put the two capability
             // switches in the middle of the identity rows.
-            SettingsSection(title = stringResource(R.string.settings_section_agent_runtime)) {
+            // [FIX-261030-09] Say so when the sandbox runs in PRoot
+            // compatibility mode, instead of leaving ENOSYS to be guessed at.
+            // [FIX-261030-12] Held as state so Reset below redraws the section.
+            var proot by remember { mutableStateOf(com.openminis.app.sandbox.ProotCompatMode.current) }
+            var showProotReset by remember { mutableStateOf(false) }
+            val compatFooter = when {
+                proot.ineffective -> stringResource(R.string.settings_proot_compat_ineffective_footer)
+                proot.forced -> stringResource(R.string.settings_proot_compat_footer)
+                else -> null
+            }
+            // [FIX-261030-14] proot's seccomp state when it is not the normal
+            // "enabled" (and once anything is known: "unknown" is every
+            // install before its first command, not a finding).
+            val seccomp = com.openminis.app.sandbox.ProotSeccompDiag.current.primary
+            val seccompFooter = if (
+                seccomp !is com.openminis.app.sandbox.ProotSeccompDiag.Status.Enabled &&
+                seccomp !is com.openminis.app.sandbox.ProotSeccompDiag.Status.Unknown
+            ) stringResource(R.string.settings_proot_seccomp_status, seccomp.text) else null
+            val prootFooter = listOfNotNull(compatFooter, seccompFooter).joinToString("\n\n").ifEmpty { null }
+            SettingsSection(title = stringResource(R.string.settings_section_agent_runtime), footer = prootFooter) {
                 // [T-tools-granular-switches] Which optional tools the agent may use.
                 SettingsItem(
                     icon = Icons.Outlined.Handyman,
@@ -210,6 +238,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_agent_tools),
                     subtitle = stringResource(R.string.settings_agent_tools_subtitle),
                     onClick = onAgentToolsClick,
+                    selected = selectedRow == "AgentTools",
                 )
                 SettingsItem(
                     icon = Icons.Outlined.Groups,
@@ -217,6 +246,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_agents),
                     subtitle = stringResource(R.string.settings_agents_subtitle),
                     onClick = onAgentsClick,
+                    selected = selectedRow == "Agents",
                 )
                 SettingsItem(
                     icon = Icons.Outlined.Extension,
@@ -224,6 +254,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_skills),
                     subtitle = stringResource(R.string.settings_skills_subtitle),
                     onClick = onSkillsClick,
+                    selected = selectedRow == "Skills",
                 )
                 // [T-soul-md] Between Skills and Memory, as on iOS.
                 SettingsItem(
@@ -232,6 +263,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_soul),
                     subtitle = stringResource(R.string.settings_soul_subtitle),
                     onClick = onSoulClick,
+                    selected = selectedRow == "Soul",
                 )
                 // [T-system-prompt-prose] Directly below Soul.
                 SettingsItem(
@@ -240,6 +272,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_system_prompt),
                     subtitle = stringResource(R.string.settings_system_prompt_subtitle),
                     onClick = onSystemPromptClick,
+                    selected = selectedRow == "SystemPrompt",
                 )
                 SettingsItem(
                     icon = Icons.Outlined.Psychology,
@@ -247,6 +280,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_memory),
                     subtitle = stringResource(R.string.settings_memory_subtitle),
                     onClick = onMemoryClick,
+                    selected = selectedRow == "Memory",
                 )
                 // [T-mcp-integration-android] MCP Integrations — below Memory.
                 // [T-android-mcp-icon-distinct] Dashboard (2x2 block grid) instead of
@@ -258,6 +292,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_mcp),
                     subtitle = stringResource(R.string.settings_mcp_subtitle),
                     onClick = onMcpClick,
+                    selected = selectedRow == "Mcp",
                 )
                 SettingsItem(
                     icon = Icons.Outlined.Terminal,
@@ -265,7 +300,41 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_env_vars),
                     subtitle = stringResource(R.string.settings_env_vars_subtitle),
                     onClick = onEnvVarsClick,
-                    showDivider = false,
+                    selected = selectedRow == "EnvVars",
+                    showDivider = proot.isNonDefault,
+                )
+                // [FIX-261030-12] Only once the sandbox left the default: the
+                // way back if the automatic switch was wrong for this device.
+                if (proot.isNonDefault) {
+                    SettingsItem(
+                        icon = Icons.Outlined.Terminal,
+                        iconColor = Color(0xFFFF9500),
+                        title = stringResource(R.string.settings_proot_compat_title),
+                        subtitle = stringResource(
+                            if (proot.ineffective) R.string.settings_proot_compat_state_ineffective
+                            else R.string.settings_proot_compat_state_on,
+                        ),
+                        onClick = { showProotReset = true },
+                        showDivider = false,
+                    )
+                }
+            }
+            if (showProotReset) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showProotReset = false },
+                    title = { Text(stringResource(R.string.settings_proot_compat_reset_title)) },
+                    text = { Text(stringResource(R.string.settings_proot_compat_reset_message)) },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = {
+                            proot = com.openminis.app.sandbox.ProotCompatMode.reset()
+                            showProotReset = false
+                        }) { Text(stringResource(R.string.settings_proot_compat_reset)) }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = { showProotReset = false }) {
+                            Text(stringResource(R.string.cancel))
+                        }
+                    },
                 )
             }
 
@@ -277,6 +346,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_section_storage),
                     subtitle = stringResource(R.string.settings_storage_subtitle),
                     onClick = onRootfsClick,
+                    selected = selectedRow == "Rootfs",
                 )
                 SettingsItem(
                     icon = Icons.Outlined.Folder,
@@ -284,6 +354,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_shared_folders),
                     subtitle = stringResource(R.string.settings_shared_folders_subtitle),
                     onClick = onSharedFoldersClick,
+                    selected = selectedRow == "SharedFolders",
                 )
                 SettingsItem(
                     icon = Icons.Outlined.FolderShared,
@@ -291,6 +362,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_mount_external_folders),
                     subtitle = stringResource(R.string.settings_mount_external_folders_subtitle),
                     onClick = onMountedFoldersClick,
+                    selected = selectedRow == "MountedFolders",
                 )
                 SettingsItem(
                     icon = Icons.Outlined.Backup,
@@ -298,6 +370,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_backup_restore),
                     subtitle = stringResource(R.string.settings_backup_restore_subtitle),
                     onClick = onBackupClick,
+                    selected = selectedRow == "Backup",
                     showDivider = false,
                 )
             }
@@ -312,6 +385,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.network_routing_title),
                     subtitle = null,
                     onClick = onNetworkClick,
+                    selected = selectedRow == "Network",
                 )
                 SettingsItem(
                     icon = Icons.Outlined.VpnLock,
@@ -319,6 +393,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.network_tailscale),
                     subtitle = null,
                     onClick = onTailscaleClick,
+                    selected = selectedRow == "Tailscale",
                 )
                 SettingsItem(
                     icon = Icons.Outlined.Router,
@@ -326,6 +401,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.network_proxies),
                     subtitle = null,
                     onClick = onProxiesClick,
+                    selected = selectedRow == "Proxies",
                 )
                 SettingsItem(
                     icon = Icons.Outlined.Dns,
@@ -333,6 +409,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.network_container_dns),
                     subtitle = null,
                     onClick = onContainerDnsClick,
+                    selected = selectedRow == "ContainerDns",
                     showDivider = false,
                 )
             }
@@ -345,6 +422,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_section_permissions),
                     subtitle = stringResource(R.string.settings_permissions_subtitle),
                     onClick = onPermissionsClick,
+                    selected = selectedRow == "Permissions",
                     showDivider = false,
                 )
             }
@@ -360,6 +438,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.bg_section_header),
                     subtitle = stringResource(R.string.bg_section_subtitle),
                     onClick = onBackgroundClick,
+                    selected = selectedRow == "Background",
                     showDivider = false,
                 )
             }
@@ -372,6 +451,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_section_logs),
                     subtitle = stringResource(R.string.settings_logs_subtitle),
                     onClick = onLogsClick,
+                    selected = selectedRow == "Logs",
                     showDivider = false,
                 )
             }
@@ -386,8 +466,23 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_about_minis),
                     subtitle = stringResource(R.string.settings_about_subtitle),
                     onClick = onAboutClick,
+                    selected = selectedRow == "About",
                     badge = updateBadge,
                 )
+                // [FEAT-261115-03, UI-261115-24] Sections another module registered
+                // through SettingsExtensions: one row each, and the section's
+                // own rows live on its page (minis://settings/ext/<id>), never
+                // on this list. None in this repository, so nothing is drawn.
+                com.openminis.app.ui.ext.SettingsExtensionList { section ->
+                    SettingsItem(
+                        icon = section.icon,
+                        iconColor = Color(0xFF007AFF),
+                        title = section.title(),
+                        subtitle = null,
+                        onClick = { onExtensionClick(section.id) },
+                        selected = selectedRow == "Extension",
+                    )
+                }
                 SettingsItem(
                     icon = Icons.Outlined.FrontHand,
                     iconColor = Color(0xFF007AFF),
@@ -418,7 +513,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_submit_github_issues),
                     onClick = {
                         showFeedbackSheet = false
-                        openExternalUrl(context, buildBugReportUrl())
+                        openExternalUrl(context, buildBugReportUrl(context))
                     },
                 )
                 FeedbackSheetItem(
@@ -434,7 +529,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_feedback_email),
                     onClick = {
                         showFeedbackSheet = false
-                        openExternalUrl(context, buildFeedbackMailto())
+                        openExternalUrl(context, buildFeedbackMailto(context))
                     },
                 )
             }
@@ -487,52 +582,10 @@ private fun FeedbackSheetItem(
  * Details (fenced code block), Expected Behavior, and Additional
  * Information.
  */
-private fun buildBugReportUrl(): String {
-    val osVersion = android.os.Build.VERSION.RELEASE
-    val sdkInt = android.os.Build.VERSION.SDK_INT
-    val versionName = BuildConfig.VERSION_NAME
-    val versionCode = BuildConfig.VERSION_CODE
-    val manufacturer = android.os.Build.MANUFACTURER
-    val model = android.os.Build.MODEL
-
-    // Body matches the spec template. Triple-backtick fences are written
-    // as "```" — they survive percent-encoding cleanly. Indentation here
-    // is significant: trimIndent() removes the common Kotlin indentation
-    // but preserves the Markdown structure as-is.
-    val body = """
-        ## 📝 Problem Summary
-
-        <!-- Briefly describe the issue you encountered -->
-
-
-        ## 📱 Basic Information
-
-        | Field | Value |
-        |-------|-------|
-        | Platform | Android |
-        | OS Version | Android $osVersion (API $sdkInt) |
-        | Minis Version | $versionName (build $versionCode) |
-        | Device Model | $manufacturer $model |
-
-        ## 🔁 Steps to Reproduce
-
-        1.
-        2.
-        3.
-
-        ## ❌ Error Details
-
-        ```
-        paste error here
-        ```
-
-        ## ✅ Expected Behavior
-
-
-
-        ## 🗂️ Additional Information
-
-    """.trimIndent()
+private fun buildBugReportUrl(context: android.content.Context): String {
+    // [FIX-261030-14] Body built by FeedbackEnvironment so it can be tested;
+    // it carries HarmonyOS, the sandbox mode and PRoot's seccomp state.
+    val body = FeedbackEnvironment.current(context).issueBody()
 
     val encodedBody = java.net.URLEncoder.encode(body, "UTF-8")
     // Title carries a "[Bug] " prefix with a trailing space so the cursor
@@ -551,18 +604,8 @@ private fun buildBugReportUrl(): String {
  * app version, Android version, and device model. Mirrors iOS
  * `ContentView.makeFeedbackEmailURL()`.
  */
-private fun buildFeedbackMailto(): String {
-    val body = """
-        Please describe your feedback:
-
-
-        ---
-        App Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})
-        Android Version: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})
-        Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}
-
-        Screenshot (optional): Please attach a screenshot if relevant.
-    """.trimIndent()
+private fun buildFeedbackMailto(context: android.content.Context): String {
+    val body = FeedbackEnvironment.current(context).mailBody()
     val subject = java.net.URLEncoder.encode("Minis Feedback", "UTF-8")
     val encodedBody = java.net.URLEncoder.encode(body, "UTF-8")
     return "mailto:dev@openminis.app?subject=$subject&body=$encodedBody"
@@ -630,11 +673,14 @@ private fun SettingsItem(
     showDivider: Boolean = true,
     // [T-update-channels] A small dot before the chevron.
     badge: Boolean = false,
+    /** [FEAT-261103-01] The page beside the list on a pad is this row's. */
+    selected: Boolean = false,
 ) {
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
