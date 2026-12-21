@@ -1,0 +1,324 @@
+name: Build iOS IPA (TrollStore)
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: "Xcode build configuration"
+        required: false
+        default: "Release"
+        type: choice
+        options:
+          - Release
+          - Debug
+      rebuild_deps:
+        description: "Bypass native dependency cache and rebuild deps from scratch"
+        required: false
+        default: false
+        type: boolean
+      runner:
+        description: "GitHub macOS runner image"
+        required: false
+        default: "macos-26-intel"
+        type: choice
+        options:
+          - macos-26-intel
+          - macos-latest
+          - macos-15
+  push:
+    branches:
+      - feat/prompt-prose
+    paths:
+      - "src/ios/**"
+      - "src/shared/**"
+      - "deps/**"
+      - ".github/workflows/build-ios-trollstore.yml"
+
+concurrency:
+  group: ios-trollstore-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    timeout-minutes: 90
+
+    env:
+      CONFIGURATION: ${{ inputs.configuration || 'Release' }}
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Select latest available Xcode
+        run: |
+          echo "Installed Xcode versions:"
+          ls -d /Applications/Xcode*.app || true
+          LATEST_XCODE="$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)"
+          echo "Selecting: ${LATEST_XCODE}"
+          sudo xcode-select -s "${LATEST_XCODE}/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Record deps/ish submodule commit
+        id: ish-sha
+        run: |
+          SHA="$(git rev-parse HEAD:deps/ish)"
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "deps/ish commit: ${SHA}"
+
+      - name: Install prebuilt ldid for TrollStore entitlements
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          ARCH="$(uname -m)"
+          if [ "${ARCH}" = "arm64" ]; then
+            LDID_URL="https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_arm64"
+          else
+            LDID_URL="https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64"
+          fi
+          curl -fsSL "${LDID_URL}" -o "$HOME/.local/bin/ldid"
+          chmod +x "$HOME/.local/bin/ldid"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/ldid" 2>&1 | head -n 2 || true
+
+      - name: Restore cached iOS native dependencies
+        if: ${{ !inputs.rebuild_deps }}
+        id: deps-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            deps/lame-build
+            deps/frameworks
+            deps/libs
+            deps/include
+            deps/resources
+          key: ios-deps-v1-${{ steps.ish-sha.outputs.sha }}-${{ hashFiles('deps/build_lame.sh', 'deps/build_ffmpeg.sh', 'deps/build_ish.sh', 'deps/build_aot.sh', 'deps/prepare_alpine_rootfs.sh', 'deps/build_rclone_ios.sh', 'deps/rclone-mobile/go.mod', 'deps/rclone-mobile/go.sum', 'deps/rclone-mobile/**/*.go') }}
+
+      - name: Setup Go toolchain for rclone
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: deps/rclone-mobile/go.mod
+          cache: true
+          cache-dependency-path: deps/rclone-mobile/go.sum
+
+      - name: Install native build tools (zero Homebrew source builds)
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        run: |
+          # 1. Meson + Ninja via isolated Python venv (prebuilt wheels, ~5s)
+          python3 -m venv "$HOME/.venv-build"
+          "$HOME/.venv-build/bin/pip" install --quiet meson ninja
+          echo "$HOME/.venv-build/bin" >> "$GITHUB_PATH"
+
+          # 2. Prebuilt LLVM 19.1.7 (avoids Homebrew source compile on Intel)
+          ARCH="$(uname -m)"
+          if [ "${ARCH}" = "arm64" ]; then
+            LLVM_ARCHIVE="LLVM-19.1.7-macOS-ARM64.tar.xz"
+            PREFIX_BASE="/opt/homebrew/opt"
+          else
+            LLVM_ARCHIVE="LLVM-19.1.7-macOS-X64.tar.xz"
+            PREFIX_BASE="/usr/local/opt"
+          fi
+          LLVM_LINK="${PREFIX_BASE}/llvm"
+          mkdir -p "$HOME/.local/llvm"
+          curl -fsSL "https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/${LLVM_ARCHIVE}" \
+            | tar -xJ --strip-components=1 -C "$HOME/.local/llvm"
+          sudo mkdir -p "${PREFIX_BASE}"
+          sudo ln -sfn "$HOME/.local/llvm" "${LLVM_LINK}"
+          echo "$HOME/.local/llvm/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/llvm/bin/clang" --version | head -n 1
+
+          # 3. Minimal libarchive from official release tarball (~25s, no cmake/brew)
+          LIBARCHIVE_PREFIX="${PREFIX_BASE}/libarchive"
+          if [ ! -f "${LIBARCHIVE_PREFIX}/lib/libarchive.dylib" ]; then
+            mkdir -p /tmp/libarchive-build
+            curl -fsSL "https://github.com/libarchive/libarchive/releases/download/v3.8.11/libarchive-3.8.11.tar.gz" \
+              | tar -xz --strip-components=1 -C /tmp/libarchive-build
+            (
+              cd /tmp/libarchive-build
+              ./configure \
+                --prefix="${LIBARCHIVE_PREFIX}" \
+                --with-zlib \
+                --without-bz2lib \
+                --without-libb2 \
+                --without-iconv \
+                --without-lz4 \
+                --without-zstd \
+                --without-lzma \
+                --without-lzo2 \
+                --without-cng \
+                --without-nettle \
+                --without-openssl \
+                --without-xml2 \
+                --without-expat \
+                --disable-bsdtar \
+                --disable-bsdcpio \
+                --disable-bsdcat \
+                --disable-bsdunzip >/dev/null
+              make -j"$(sysctl -n hw.ncpu)" >/dev/null
+              sudo make install >/dev/null
+            )
+            rm -rf /tmp/libarchive-build
+          fi
+          echo "PKG_CONFIG_PATH=${LIBARCHIVE_PREFIX}/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}" >> "$GITHUB_ENV"
+          echo "CPATH=${LIBARCHIVE_PREFIX}/include${CPATH:+:${CPATH}}" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=${LIBARCHIVE_PREFIX}/lib${LIBRARY_PATH:+:${LIBRARY_PATH}}" >> "$GITHUB_ENV"
+          ls -lh "${LIBARCHIVE_PREFIX}/lib/libarchive.dylib" "${LIBARCHIVE_PREFIX}/lib/pkgconfig/libarchive.pc"
+
+      - name: Ensure Metal Toolchain (for FFmpeg)
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        run: |
+          if ! xcrun -sdk iphoneos metal --version >/dev/null 2>&1; then
+            xcodebuild -downloadComponent MetalToolchain || echo "::warning::MetalToolchain download failed; FFmpeg will build without Metal filters"
+          fi
+
+      - name: Build native dependencies (LAME, FFmpeg, iSH, Alpine rootfs, rclone)
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        run: |
+          ./deps/build_lame.sh
+          ./deps/build_ffmpeg.sh
+          ./deps/build_ish.sh
+          # On x86_64 macOS hosts, meson setup with -Dguest_arch=arm64 looks for
+          # asbestos/guest-arm64/gadgets-x86_64/entry.S which does not exist.
+          # tools/fakefsify only links libfakefs + libarchive (guest-arch independent),
+          # so pre-build it with -Dguest_arch=x86 before prepare_alpine_rootfs.sh.
+          if [ "$(uname -m)" = "x86_64" ] && [ ! -x "deps/ish/build-native/tools/fakefsify" ]; then
+            (
+              cd deps/ish
+              meson setup build-native --buildtype=release -Dlog="" -Dkernel=ish -Dengine=asbestos -Dguest_arch=x86
+              ninja -C build-native tools/fakefsify
+            )
+          fi
+          ./deps/prepare_alpine_rootfs.sh
+          ./deps/build_rclone_ios.sh
+
+      - name: Save iOS native dependencies cache
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            deps/lame-build
+            deps/frameworks
+            deps/libs
+            deps/include
+            deps/resources
+          key: ios-deps-v1-${{ steps.ish-sha.outputs.sha }}-${{ hashFiles('deps/build_lame.sh', 'deps/build_ffmpeg.sh', 'deps/build_ish.sh', 'deps/build_aot.sh', 'deps/prepare_alpine_rootfs.sh', 'deps/build_rclone_ios.sh', 'deps/rclone-mobile/go.mod', 'deps/rclone-mobile/go.sum', 'deps/rclone-mobile/**/*.go') }}
+
+      - name: Prepare build-time customization template
+        run: |
+          if [ ! -f src/ios/Configs/ProviderCustomization.xcconfig ]; then
+            cp src/ios/Configs/ProviderCustomization.xcconfig.example \
+               src/ios/Configs/ProviderCustomization.xcconfig
+          fi
+
+      - name: Build Minis.app (unsigned)
+        run: |
+          SDK_VER="$(xcrun --sdk iphoneos --show-sdk-version)"
+          SDK_MAJOR="${SDK_VER%%.*}"
+          EXTRA_FLAGS=()
+          if [ "${SDK_MAJOR}" -lt 27 ]; then
+            echo "iOS SDK ${SDK_VER} < 27: enabling MINIS_NO_IOS27_SDK guard"
+            EXTRA_FLAGS+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) MINIS_NO_IOS27_SDK')
+          fi
+          xcodebuild \
+            -project src/ios/Minis.xcodeproj \
+            -scheme Minis \
+            -configuration "${CONFIGURATION}" \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            "${EXTRA_FLAGS[@]}" \
+            build
+
+      - name: Package TrollStore IPA with ldid entitlements
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/${CONFIGURATION}-iphoneos/Minis.app"
+          if [ ! -d "${APP_PATH}" ]; then
+            echo "Error: Minis.app not found at ${APP_PATH}" >&2
+            exit 1
+          fi
+
+          STAGE_DIR="build/trollstore"
+          rm -rf "${STAGE_DIR}"
+          mkdir -p "${STAGE_DIR}/Payload"
+          cp -R "${APP_PATH}" "${STAGE_DIR}/Payload/Minis.app"
+
+          # Generate TrollStore-safe entitlements for the main app:
+          # retain extended-virtual-addressing (required by iSH) and application-groups,
+          # omit Apple provisioning-bound entitlements (aps, iCloud, WeatherKit, etc.).
+          cat > "${STAGE_DIR}/main.entitlements" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+          	<key>com.apple.developer.kernel.extended-virtual-addressing</key>
+          	<true/>
+          	<key>com.apple.security.application-groups</key>
+          	<array>
+          		<string>group.com.openminis.app</string>
+          	</array>
+          </dict>
+          </plist>
+          PLIST
+
+          cat > "${STAGE_DIR}/ext.entitlements" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+          	<key>com.apple.security.application-groups</key>
+          	<array>
+          		<string>group.com.openminis.app</string>
+          	</array>
+          </dict>
+          </plist>
+          PLIST
+
+          PAYLOAD_APP="${STAGE_DIR}/Payload/Minis.app"
+
+          # Ad-hoc sign embedded frameworks and dylibs
+          if [ -d "${PAYLOAD_APP}/Frameworks" ]; then
+            find "${PAYLOAD_APP}/Frameworks" -maxdepth 2 \( -name "*.dylib" -o -name "*.framework" \) | while read -r item; do
+              if [ -d "${item}" ]; then
+                fw_name="$(basename "${item}" .framework)"
+                [ -f "${item}/${fw_name}" ] && ldid -S "${item}/${fw_name}"
+              else
+                ldid -S "${item}"
+              fi
+            done
+          fi
+
+          # Sign app extensions with App Group entitlement
+          if [ -d "${PAYLOAD_APP}/PlugIns" ]; then
+            for ext in "${PAYLOAD_APP}/PlugIns/"*.appex; do
+              [ -d "${ext}" ] || continue
+              ext_exec="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${ext}/Info.plist")"
+              echo "ldid signing extension: ${ext}/${ext_exec}"
+              ldid -S"${STAGE_DIR}/ext.entitlements" "${ext}/${ext_exec}"
+            done
+          fi
+
+          # Sign main executable with TrollStore entitlements
+          MAIN_EXEC="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${PAYLOAD_APP}/Info.plist")"
+          echo "ldid signing main executable: ${PAYLOAD_APP}/${MAIN_EXEC}"
+          ldid -S"${STAGE_DIR}/main.entitlements" "${PAYLOAD_APP}/${MAIN_EXEC}"
+
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          IPA_NAME="Minis-trollstore-${CONFIGURATION}-${SHORT_SHA}.ipa"
+          (cd "${STAGE_DIR}" && zip -qry "../${IPA_NAME}" Payload)
+          ls -lh "build/${IPA_NAME}"
+          echo "IPA_PATH=build/${IPA_NAME}" >> "$GITHUB_ENV"
+          echo "IPA_NAME=${IPA_NAME}" >> "$GITHUB_ENV"
+
+      - name: Upload TrollStore IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.IPA_NAME }}
+          path: ${{ env.IPA_PATH }}
+          retention-days: 14
