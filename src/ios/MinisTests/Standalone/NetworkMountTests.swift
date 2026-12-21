@@ -235,13 +235,14 @@ check("read_image fetches a network file into a local copy",
 check("shell results get the network hint after redaction",
       tools.contains("toolOutput = redactedOut\n            // [T-netmount-p2]") && tools.contains("Self.networkMountShellHint(toolOutput)"))
 let prompt = source("Agent/Chat/AIChatViewModel+SystemPrompt.swift")
+let proseStore = source("Agent/Session/SystemPromptProseStore.swift")
 // The mounts line itself is PlatformPrompt.mountsLine() (Shared/Platform/
 // PlatformCapabilities.swift, per platform since the Mac prompt).
 let platformPrompt = source("Shared/Platform/PlatformCapabilities.swift")
 check("system prompt: section sits between the mounts line and its blank line",
       platformPrompt.contains("write tools will reject writes with a clear error.\\n\"\n")
-          && prompt.contains("+ PlatformPrompt.mountsLine()\n            // [T-netmount-p2]")
-          && prompt.contains("+ NetworkMountPrompt.section(NetworkMountStore.shared.snapshot)\n            + \"\\n\""))
+          && prompt.contains("let mountsSection = PlatformPrompt.mountsLine()\n            + NetworkMountPrompt.section(NetworkMountStore.shared.snapshot)")
+          && proseStore.contains("+ tokenMountsSection\n        + \"\\n\""))
 let browser = source("Views/Rootfs/FileBrowserView.swift")
 check("Browse Files lists a network disk through its mount object",
       browser.contains("if let loc = networkLocation {\n            loadNetworkItems(loc)\n            return\n        }"))

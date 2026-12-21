@@ -705,6 +705,8 @@ extension BackupImporter {
         // until something else refreshes it.
         SoulDiag.log("backup import (memory): imported=\(report.imported) skipped=\(report.skipped) unreadable=\(report.unreadable); refreshing the cache")
         await MainActor.run { SoulStore.refreshCache(source: "backupImport") }
+        SystemPromptProseStore.invalidate()
+        PromptInjectStore.invalidate()
         return report
     }
 

@@ -127,6 +127,11 @@ struct LLMModel: Equatable, Hashable, Identifiable, Sendable, Codable {
     /// `ModelEntry.model`'s rebuild by hand, like `voiceRole`.
     var limitsReportedByEndpoint: Bool?
 
+    /// [T-system-prompt-inject] Optional user-authored per-model system prompt
+    /// fragment appended to the model-specific prompt section and swapped on
+    /// mid-turn switches / fallbacks. Optional so older saves decode as nil.
+    var userPromptFragment: String?
+
     init(id: String, displayName: String, provider: String, modalityOverride: ModelModality? = nil,
          contextWindow: Int? = nil, maxOutputTokens: Int? = nil,
          supportsReasoning: Bool? = nil, interleavedReasoningField: String? = nil,

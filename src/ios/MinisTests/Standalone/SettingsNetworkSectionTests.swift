@@ -28,7 +28,7 @@ let rootfs = src("Views/Rootfs/RootfsManagementView.swift")
 let dnsPage = src("Views/Rootfs/ContainerDnsSettingsView.swift")
 let router = src("Shared/DeepLinkRouter.swift")
 let coord = src("Shared/DeepLinkCoordinator.swift")
-let prompt = src("Agent/Chat/AIChatViewModel+SystemPrompt.swift")
+let prompt = src("Agent/Session/SystemPromptProseStore.swift")
 check("sources found", ![sheet, network, rootfs, router, coord, prompt].contains { $0.isEmpty })
 
 print("Settings layout")

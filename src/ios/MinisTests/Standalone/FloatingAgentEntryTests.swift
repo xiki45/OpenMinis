@@ -20,7 +20,7 @@ let factory = src("Views/Chat/AIChatView/Floating/FloatingContentFactory.swift")
 let store = src("Views/Chat/AIChatView/Floating/FloatingWindowStore.swift")
 let objc = src("NativeOffloads/PlayerOffload.m")
 let settings = src("Views/Settings/AppearanceSettingsView.swift")
-let prompt = src("Agent/Chat/AIChatViewModel+SystemPrompt.swift")
+let prompt = src("Agent/Session/SystemPromptProseStore.swift")
 let manualOpen = (try? String(contentsOfFile: root + "../shared/manual/cli/minis-open.md", encoding: .utf8)) ?? ""
 let manualPlayer = (try? String(contentsOfFile: root + "../shared/manual/cli/apple-player.md", encoding: .utf8)) ?? ""
 check("sources readable", [broker, tools, terminal, chatFloat, factory, store, objc, settings, prompt, manualOpen, manualPlayer]

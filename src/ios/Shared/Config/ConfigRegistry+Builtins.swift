@@ -26,6 +26,7 @@ extension ConfigRegistry {
         registerNetworkRouting(into: r)   // Agent/Network/NetworkConfigFields.swift
         registerSession(into: r)
         registerSoul(into: r)
+        registerSystemPrompt(into: r)
         registerMemory(into: r)
         registerAgentTools(into: r)
     }
@@ -337,6 +338,88 @@ extension ConfigRegistry {
                     try SoulStore.save(file)
                 } catch {
                     throw ConfigError.io("SOUL.md write failed: \(error.localizedDescription)")
+                }
+            }
+        ))
+    }
+
+    // MARK: System prompt — SYSTEM_PROMPT.md / PROMPT_INJECT.md / presets
+
+    @MainActor
+    private static func registerSystemPrompt(into r: ConfigRegistry) {
+        r.register(ClosureField(
+            path: "system_prompt.prose",
+            displayName: "System prompt prose",
+            description: "The static prose block of the agent system prompt (runtime guidance, shared-directory listing, minis:// scheme, file-creation guidelines, tool-call style, tone, platform commands, env-var rules, memory guidance, scheduled tasks). Cap is \(SystemPromptProseStore.charLimit) chars. Keep the {{TOOL_BULLETS}}, {{TIME_AND_LANG_LINE}}, {{MOUNTS_SECTION}}, {{MINIS_URL_NOTE}}, {{PLATFORM_COMMANDS}}, {{SCHEDULED_CHILD_TARGET}}, {{SCHEDULED_DELEGATE_NOTE}}, {{MODEL_USE_DELEGATE_NOTE}}, {{BROWSER_CLI_LINE}}, {{SETTINGS_BROWSER_RULE}} and {{SHORTCUTS_LINE}} tokens in place — the app splices live capabilities there. Writing the shipped default or an empty string clears the override.",
+            valueSchema: .string(maxLength: nil),
+            risk: .sensitive, revertable: true,
+            readable: ConfigReadable(.longText),
+            reader: { .string(SystemPromptProseStore.load(in: AIChatViewModel.minisMemoryPersistentDir)) },
+            writer: { v in
+                guard case .string(let s) = v else { throw ConfigError.typeMismatch(expected: "string") }
+                if SystemPromptProseStore.isOverLimit(s) {
+                    throw ConfigError.invalidValue("Over limit: \(s.count) chars exceeds cap of \(SystemPromptProseStore.charLimit).")
+                }
+                do {
+                    try SystemPromptProseStore.save(s, in: AIChatViewModel.minisMemoryPersistentDir)
+                } catch {
+                    throw ConfigError.io("SYSTEM_PROMPT.md write failed: \(error.localizedDescription)")
+                }
+            }
+        ))
+
+        r.register(ClosureField(
+            path: "system_prompt.inject",
+            displayName: "System prompt inject segment",
+            description: "Append-only segment spliced into the system prompt right after the Soul identity and before the prose, main agent only. Empty clears it (and clears the active preset). Cap is \(SystemPromptProseStore.charLimit) chars. Rides on top of the shipped/effective prose, so prefer it over system_prompt.prose for overlays that should survive app updates.",
+            valueSchema: .string(maxLength: nil),
+            risk: .sensitive, revertable: true,
+            readable: ConfigReadable(.longText),
+            reader: { .string(PromptInjectStore.loadInject(in: AIChatViewModel.minisMemoryPersistentDir) ?? "") },
+            writer: { v in
+                guard case .string(let s) = v else { throw ConfigError.typeMismatch(expected: "string") }
+                if SystemPromptProseStore.isOverLimit(s) {
+                    throw ConfigError.invalidValue("Over limit: \(s.count) chars exceeds cap of \(SystemPromptProseStore.charLimit).")
+                }
+                do {
+                    try PromptInjectStore.saveInject(s, in: AIChatViewModel.minisMemoryPersistentDir)
+                } catch {
+                    throw ConfigError.io("PROMPT_INJECT.md write failed: \(error.localizedDescription)")
+                }
+            }
+        ))
+
+        r.register(ClosureField(
+            path: "system_prompt.active_preset",
+            displayName: "Active prompt preset",
+            description: "Id of the enabled preset from the prompt library (Settings → System Prompt → Presets, files in memory/prompts/<id>.md). Setting it copies that preset into the inject segment. Empty string disables the preset and clears the inject segment. Editing system_prompt.inject directly clears this pointer.",
+            valueSchema: .string(maxLength: 64),
+            risk: .sensitive, revertable: false,
+            readable: ConfigReadable(.text()),
+            reader: { .string(PromptInjectStore.activePresetId(in: AIChatViewModel.minisMemoryPersistentDir) ?? "") },
+            writer: { v in
+                guard case .string(let s) = v else { throw ConfigError.typeMismatch(expected: "string") }
+                let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                let memDir = AIChatViewModel.minisMemoryPersistentDir
+                if trimmed.isEmpty {
+                    do {
+                        try PromptInjectStore.resetInject(in: memDir)
+                    } catch {
+                        throw ConfigError.io("PROMPT_INJECT.md reset failed: \(error.localizedDescription)")
+                    }
+                    return
+                }
+                guard PromptInjectStore.isValidPresetId(trimmed) else {
+                    throw ConfigError.invalidValue("Invalid preset id '\(trimmed)': must match ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$.")
+                }
+                let ok: Bool
+                do {
+                    ok = try PromptInjectStore.usePreset(id: trimmed, in: memDir)
+                } catch {
+                    throw ConfigError.io("Failed to activate preset '\(trimmed)': \(error.localizedDescription)")
+                }
+                if !ok {
+                    throw ConfigError.invalidValue("Preset '\(trimmed)' not found or empty.")
                 }
             }
         ))

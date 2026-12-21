@@ -167,6 +167,9 @@ extension AIChatViewModel {
         var s = ""
         if let cap = model.capabilityPromptFragment { s += "\n\n" + cap }
         if let behavior = model.agentBehaviorPromptFragment { s += "\n\n" + behavior }
+        if let userFrag = PromptInjectStore.normalizedUserFragment(model.userPromptFragment) {
+            s += "\n\n" + userFrag
+        }
         return s
     }
 

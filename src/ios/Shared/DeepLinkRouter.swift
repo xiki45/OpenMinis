@@ -154,6 +154,9 @@ enum DeepLinkRouter {
         case "soul":
             coord.pendingSettingsTarget = .soul
 
+        case "system-prompt", "system_prompt":
+            coord.pendingSettingsTarget = .systemPrompt
+
         case "tools":
             coord.pendingSettingsTarget = .tools
 

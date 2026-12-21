@@ -21,6 +21,8 @@ private enum SettingsDestination: Hashable {
     case skills
     // [T-ios-assistant-header-open-soul]
     case soul
+    // [T-system-prompt-prose]
+    case systemPrompt
     // [T-tools-master-switch]
     case tools
     case memory
@@ -161,6 +163,19 @@ struct SettingsSheet: View {
                                 .foregroundStyle(.white)
                                 .frame(width: 21, height: 21)
                                 .background(.pink, in: Circle())
+                        }
+                    }
+                    NavigationLink {
+                        SystemPromptSettingsView()
+                    } label: {
+                        Label {
+                            Text(AppLocalized("System Prompt"))
+                        } icon: {
+                            Image(systemName: "text.alignleft")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.white)
+                                .frame(width: 21, height: 21)
+                                .background(.orange, in: Circle())
                         }
                     }
                     NavigationLink {
@@ -435,6 +450,8 @@ struct SettingsSheet: View {
                     SkillsManagementView()
                 case .soul:
                     SoulSettingsView()
+                case .systemPrompt:
+                    SystemPromptSettingsView()
                 case .tools:
                     ToolsSettingsView()
                 case .memory:
@@ -566,6 +583,8 @@ struct SettingsSheet: View {
             navPath.append(SettingsDestination.skills)
         case .soul:
             navPath.append(SettingsDestination.soul)
+        case .systemPrompt:
+            navPath.append(SettingsDestination.systemPrompt)
         case .tools:
             navPath.append(SettingsDestination.tools)
         case .memory:

@@ -1054,7 +1054,9 @@ struct ChatNavMenuBarItemInstaller: UIViewRepresentable {
             // iPhone Duo's outer screen with the toolbar in its side strip);
             // and the page's main menu stays in the bar before anything else.
             item.title = AppLocalized("More options")
+            #if !MINIS_NO_IOS27_SDK
             if #available(iOS 27.0, *) { item.visibilityPriority = .high }
+            #endif
             item.menu = ChatTrailingMenuButton.buildMenu(key: menu.key, coordinator: inner)
             inner.lastKey = menu.key
 
@@ -1077,11 +1079,13 @@ struct ChatNavMenuBarItemInstaller: UIViewRepresentable {
             }
             // When the column runs out of room, Share goes to the system
             // overflow first, then Search; "..." stays in the bar above both.
+            #if !MINIS_NO_IOS27_SDK
             if #available(iOS 27.0, *) {
                 searchItem.visibilityPriority = .high
                 shareItem.visibilityPriority = .standard
                 item.visibilityPriority = UIBarButtonItemVisibilityPriority(higherThan: .high)
             }
+            #endif
         }
 
         /// [UI-261025-01] The items this installer owns, outermost first: on a
@@ -1096,9 +1100,11 @@ struct ChatNavMenuBarItemInstaller: UIViewRepresentable {
         /// rebuilds the menu (with or without the two actions) and the bar.
         func refreshVerticalBar(from view: UIView) {
             var vertical = false
+            #if !MINIS_NO_IOS27_SDK
             if #available(iOS 27.1, *) {
                 vertical = view.traitCollection.verticalBarEdge != .unspecified
             }
+            #endif
             guard vertical != usesVerticalBar else { return }
             usesVerticalBar = vertical
             installGate.reset()
@@ -1320,12 +1326,14 @@ struct ChatNavMenuBarItemInstaller: UIViewRepresentable {
         view.onWindowChange = { [weak coordinator] anchor in coordinator?.attach(from: anchor) }
         // [UI-261025-01] Folding / unfolding iPhone Duo, rotating: the
         // vertical bar comes and goes, and with it Search / Share as buttons.
+        #if !MINIS_NO_IOS27_SDK
         if #available(iOS 27.1, *) {
             view.registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) {
                 [weak coordinator] (anchor: AnchorView, _: UITraitCollection) in
                 coordinator?.refreshVerticalBar(from: anchor)
             }
         }
+        #endif
         return view
     }
 

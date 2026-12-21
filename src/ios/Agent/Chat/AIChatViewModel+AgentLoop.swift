@@ -331,12 +331,7 @@ extension AIChatViewModel {
         // `var` for [T-ios-switch-model-next-request]: a mid-turn model switch
         // replaces it so the next request carries the new model's limits.
         var activeModel = ProviderConfigStore.shared.entry(for: entry.id)?.model ?? selectedModel
-        if let capFragment = activeModel.capabilityPromptFragment {
-            userSystemPrompt += "\n\n" + capFragment
-        }
-        if let behaviorFragment = activeModel.agentBehaviorPromptFragment {
-            userSystemPrompt += "\n\n" + behaviorFragment
-        }
+        userSystemPrompt += Self.modelPromptFragments(activeModel)
 
         // Inject enabled skill metadata into system prompt
         // [T-p1-delegate-task] A helper inherits the PARENT session's skill
@@ -1210,13 +1205,7 @@ extension AIChatViewModel {
                 // use. This stayed on the model the run started with, which
                 // may since have been removed with its provider.
                 activeModel = newEntry.model
-                userSystemPrompt = baseSystemPrompt
-                if let capFragment = newEntry.model.capabilityPromptFragment {
-                    userSystemPrompt += "\n\n" + capFragment
-                }
-                if let behaviorFragment = newEntry.model.agentBehaviorPromptFragment {
-                    userSystemPrompt += "\n\n" + behaviorFragment
-                }
+                userSystemPrompt = baseSystemPrompt + Self.modelPromptFragments(newEntry.model)
                 // [T-ios-helper-fallback-parent-skills] Same key as the setup
                 // path: a helper uses its PARENT's skill / MCP enablement.
                 // Keying on the child id here made a sub-agent that fell back

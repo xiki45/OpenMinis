@@ -61,6 +61,10 @@ struct ModelOverrides: Codable, Hashable, Sendable {
     /// coercing on the way out and widening this to a JSON value type.
     var extraBodyParams: [String: String]?
 
+    /// [T-system-prompt-inject] Per-model user-authored prompt fragment appended
+    /// after capability/behavior fragments for this model. nil = unset.
+    var userPromptFragment: String?
+
     init(displayName: String? = nil,
          maxOutputTokens: Int? = nil,
          modalityOverride: ModelModality? = nil,
@@ -70,7 +74,8 @@ struct ModelOverrides: Codable, Hashable, Sendable {
          temperature: Double? = nil,
          topP: Double? = nil,
          customHeaders: [String: String]? = nil,
-         extraBodyParams: [String: String]? = nil) {
+         extraBodyParams: [String: String]? = nil,
+         userPromptFragment: String? = nil) {
         self.displayName = displayName
         self.maxOutputTokens = maxOutputTokens
         self.modalityOverride = modalityOverride
@@ -81,6 +86,7 @@ struct ModelOverrides: Codable, Hashable, Sendable {
         self.topP = topP
         self.customHeaders = customHeaders
         self.extraBodyParams = extraBodyParams
+        self.userPromptFragment = userPromptFragment
     }
 
     /// True when the user has not set any override.
@@ -95,6 +101,7 @@ struct ModelOverrides: Codable, Hashable, Sendable {
             && topP == nil
             && customHeaders == nil
             && extraBodyParams == nil
+            && userPromptFragment == nil
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -102,6 +109,7 @@ struct ModelOverrides: Codable, Hashable, Sendable {
         // [T-model-custom-params] Additive: an older payload simply lacks
         // these keys and decodes them as nil.
         case temperature, topP, customHeaders, extraBodyParams
+        case userPromptFragment
     }
 
     init(from decoder: Decoder) throws {
@@ -124,6 +132,7 @@ struct ModelOverrides: Codable, Hashable, Sendable {
         self.topP = try container.decodeIfPresent(Double.self, forKey: .topP)
         self.customHeaders = try container.decodeIfPresent([String: String].self, forKey: .customHeaders)
         self.extraBodyParams = try container.decodeIfPresent([String: String].self, forKey: .extraBodyParams)
+        self.userPromptFragment = try container.decodeIfPresent(String.self, forKey: .userPromptFragment)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -141,6 +150,7 @@ struct ModelOverrides: Codable, Hashable, Sendable {
         try container.encodeIfPresent(topP, forKey: .topP)
         try container.encodeIfPresent(customHeaders, forKey: .customHeaders)
         try container.encodeIfPresent(extraBodyParams, forKey: .extraBodyParams)
+        try container.encodeIfPresent(userPromptFragment, forKey: .userPromptFragment)
     }
 }
 
@@ -214,6 +224,8 @@ struct ModelEntry: Identifiable, Codable, Hashable {
         // [OpenMinis#438] Same reason: re-enriching the effective model must
         // not let models.dev overwrite the limits the endpoint reported.
         rebuilt.limitsReportedByEndpoint = baseModel.limitsReportedByEndpoint
+        // [T-system-prompt-inject] Project user-authored per-model prompt fragment.
+        rebuilt.userPromptFragment = overrides.userPromptFragment ?? baseModel.userPromptFragment
         return rebuilt
     }
 

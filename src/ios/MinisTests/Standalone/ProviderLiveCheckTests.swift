@@ -338,10 +338,10 @@ check("the reason goes on the existing fallback trail",
 check("exhaustion uses the existing groupExhaustedError with the trail",
       groupFn.contains("throw groupExhaustedError(\n                        fallbackTrail: fallbackReasons,"))
 check("moving on rebuilds the provider and the model-specific prompt fragments, like the error fallbacks",
-      groupFn.contains("currentProvider = await makeAgentProvider(for: nextEntry)\n                    var rebuiltPrompt = baseSystemPrompt")
-      && groupFn.components(separatedBy: "nextEntry.model.capabilityPromptFragment").count - 1 == 4)
+      groupFn.contains("currentProvider = await makeAgentProvider(for: nextEntry)\n                    currentSystemPrompt = baseSystemPrompt + Self.modelPromptFragments(nextEntry.model)")
+      && groupFn.components(separatedBy: "Self.modelPromptFragments(nextEntry.model)").count - 1 == 4)
 check("the walk records each member it moves to (triedEntries)",
-      groupFn.contains("tried: triedEntries)") && groupFn.contains("triedEntries.insert(nextEntryId)\n                    currentEntryId = nextEntryId\n                    currentProvider = await makeAgentProvider(for: nextEntry)\n                    var rebuiltPrompt"))
+      groupFn.contains("tried: triedEntries)") && groupFn.contains("triedEntries.insert(nextEntryId)\n                    currentEntryId = nextEntryId\n                    currentProvider = await makeAgentProvider(for: nextEntry)\n                    currentSystemPrompt = baseSystemPrompt"))
 if let checkR = retryFn.range(of: "if let hit = providerProblem(forEntryId: checkedEntryId)"),
    let sendR = retryFn.range(of: "try await currentProvider.streamAgentMessage(") {
     check("streamWithAutoRetry checks before each attempt's request", checkR.lowerBound < sendR.lowerBound)

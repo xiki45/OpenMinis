@@ -199,10 +199,11 @@ check("tool description and schema come from one place",
 // "…or asking the user to confirm". That tail is removed on purpose: it told
 // the model not to confirm, contradicting user_ask's confirm rule, and models
 // read it as "don't ask". The general lines still carry no user_ask wording.
+let proseStore = source("Agent/Session/SystemPromptProseStore.swift")
 check("general tool-call style lines: no 'don't confirm' tail, no user_ask additions",
-      sysPrompt.contains("+ \"- When a tool exists for an action, use it directly instead of explaining what you plan to do.\\n\"")
-      && !sysPrompt.contains("asking the user to confirm")
-      && sysPrompt.contains("Only ask for clarification when genuinely ambiguous.\\n\\n\""))
+      proseStore.contains("+ \"- When a tool exists for an action, use it directly instead of explaining what you plan to do.\\n\"")
+      && !proseStore.contains("asking the user to confirm")
+      && proseStore.contains("Only ask for clarification when genuinely ambiguous.\\n\\n\""))
 check("deferred mode is explained only by the tool result (no system prompt paragraph)",
       !ext.contains("userAskDeferred ? \"\"\"") && !ext.contains("In this run user_ask does not wait"))
 check("an empty call is told to call again with `questions`",

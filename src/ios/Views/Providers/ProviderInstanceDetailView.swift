@@ -1667,6 +1667,7 @@ struct ModelEntryDetailSheet: View {
     @State private var contextWindowText: String = ""
     @State private var supportsThinking: Bool = false
     @State private var maxTokensText: String = ""
+    @State private var userPromptFragmentText: String = ""
     /// [T-ios-model-quick-test] Presents the modality-matched Quick Test sheet.
     @State private var showQuickTest: Bool = false
     @State private var showForceThinkingAlert: Bool = false
@@ -1816,6 +1817,30 @@ struct ModelEntryDetailSheet: View {
                     Text("Enable for models that generate images (e.g. gpt-image-1, dall-e-3, flux) or audio (e.g. TTS models). Text output is always enabled.")
                 }
 
+                Section {
+                    TextEditor(text: $userPromptFragmentText)
+                        .font(.system(.footnote, design: .monospaced))
+                        .frame(minHeight: 110)
+                    HStack {
+                        Text("\(userPromptFragmentText.count) / \(SystemPromptProseStore.charLimit)")
+                            .font(.caption)
+                            .foregroundStyle(
+                                SystemPromptProseStore.isOverLimit(userPromptFragmentText) ? .red : .secondary
+                            )
+                        Spacer()
+                        if !userPromptFragmentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Button(AppLocalized("Clear")) {
+                                userPromptFragmentText = ""
+                            }
+                            .font(.caption)
+                        }
+                    }
+                } header: {
+                    Text(AppLocalized("Model Prompt Fragment"))
+                } footer: {
+                    Text(AppLocalized("Optional per-model instruction appended to the system prompt only when this model is active (swapped automatically on mid-turn switches and fallbacks). Leave empty for none."))
+                }
+
                 if !entry.isCustom && !entry.overrides.isEmpty {
                     Section {
                         Button(role: .destructive) {
@@ -1878,7 +1903,8 @@ struct ModelEntryDetailSheet: View {
                         Self.endEditing()
                         save()
                     }
-                        .font(.body.weight(.semibold))
+                    .font(.body.weight(.semibold))
+                    .disabled(SystemPromptProseStore.isOverLimit(userPromptFragmentText))
                 }
             }
             .onAppear { loadFromEntry() }
@@ -2018,6 +2044,7 @@ struct ModelEntryDetailSheet: View {
         } else {
             maxTokensText = ""
         }
+        userPromptFragmentText = effective.userPromptFragment ?? ""
     }
 
     private func resetToDefault() {
@@ -2029,6 +2056,7 @@ struct ModelEntryDetailSheet: View {
         displayName = base.displayName
         supportsThinking = base.supportsReasoning ?? false
         maxTokensText = ""
+        userPromptFragmentText = base.userPromptFragment ?? ""
         if let ctx = base.contextWindow {
             contextWindowText = "\(ctx)"
         } else {
@@ -2139,6 +2167,14 @@ struct ModelEntryDetailSheet: View {
         if supportsThinking != baselineThinking || entry.overrides.supportsReasoning != nil {
             newOverrides.supportsReasoning = supportsThinking
         }
+
+        // Preserve non-sheet overrides and apply per-model prompt fragment.
+        newOverrides.maxThinkingLevel = entry.overrides.maxThinkingLevel
+        newOverrides.temperature = entry.overrides.temperature
+        newOverrides.topP = entry.overrides.topP
+        newOverrides.customHeaders = entry.overrides.customHeaders
+        newOverrides.extraBodyParams = entry.overrides.extraBodyParams
+        newOverrides.userPromptFragment = PromptInjectStore.normalizedUserFragment(userPromptFragmentText)
 
         let updatedEntry = ModelEntry(
             uuid: entry.uuid,

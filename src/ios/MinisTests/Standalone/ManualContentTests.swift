@@ -135,11 +135,11 @@ func literalValue(in source: String, marker: String) -> String? {
 }
 
 let marker = "Minis manual: /var/minis/docs/"
-let iosPrompt = ios("Agent/Chat/AIChatViewModel+SystemPrompt.swift")
+let iosPrompt = ios("Agent/Session/SystemPromptProseStore.swift")
 let iosValue = literalValue(in: iosPrompt, marker: marker)?.trimmingCharacters(in: .newlines)
 check("iOS prompt carries the disclosure verbatim", iosValue == canonical, iosValue ?? "absent")
 check("iOS puts it after the /var/minis directory list",
-      (iosPrompt.range(of: "NetworkMountPrompt.section(")?.lowerBound).map { a in
+      (iosPrompt.range(of: "tokenMountsSection")?.lowerBound).map { a in
           (iosPrompt.range(of: "\"" + marker)?.lowerBound).map { a < $0 } ?? false } ?? false)
 
 func platformSources(_ dir: String, ext: String) -> [(String, String)] {
