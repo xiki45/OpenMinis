@@ -1,5 +1,8 @@
 package com.openminis.app.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -8,6 +11,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,7 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -86,6 +93,11 @@ fun ModelEntryDetailScreen(
     var userPromptFragmentTouched by remember { mutableStateOf(false) }
     val userPromptFragmentOverLimit =
         com.openminis.app.agent.SystemPromptProseStore.isOverLimit(userPromptFragment)
+    val context = LocalContext.current
+    val availablePresetIds = remember(context) {
+        com.openminis.app.agent.PromptInjectStore.listPresetIds(context)
+    }
+    var showPresetMenu by remember { mutableStateOf(false) }
     var showQuickTest by remember { mutableStateOf(false) }
 
     // Modality state — derive from override-or-base so the toggles reflect
@@ -296,24 +308,76 @@ fun ModelEntryDetailScreen(
                     minHeight = 110.dp,
                 )
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    text = if (userPromptFragmentOverLimit) {
-                        stringResource(
-                            R.string.system_prompt_over_limit,
-                            userPromptFragment.length,
-                            com.openminis.app.agent.SystemPromptProseStore.CHAR_LIMIT,
-                        )
-                    } else {
-                        stringResource(
-                            R.string.system_prompt_count_chars,
-                            userPromptFragment.length,
-                            com.openminis.app.agent.SystemPromptProseStore.CHAR_LIMIT,
-                        )
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (userPromptFragmentOverLimit) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = if (userPromptFragmentOverLimit) {
+                            stringResource(
+                                R.string.system_prompt_over_limit,
+                                userPromptFragment.length,
+                                com.openminis.app.agent.SystemPromptProseStore.CHAR_LIMIT,
+                            )
+                        } else {
+                            stringResource(
+                                R.string.system_prompt_count_chars,
+                                userPromptFragment.length,
+                                com.openminis.app.agent.SystemPromptProseStore.CHAR_LIMIT,
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (userPromptFragmentOverLimit) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box {
+                            MinisTextButton(onClick = { showPresetMenu = true }) {
+                                Text(stringResource(R.string.modeldetail_fill_from_preset))
+                            }
+                            DropdownMenu(
+                                expanded = showPresetMenu,
+                                onDismissRequest = { showPresetMenu = false },
+                            ) {
+                                if (availablePresetIds.isEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.modeldetail_no_presets_yet)) },
+                                        enabled = false,
+                                        onClick = {},
+                                    )
+                                } else {
+                                    availablePresetIds.forEach { presetId ->
+                                        DropdownMenuItem(
+                                            text = { Text(presetId) },
+                                            onClick = {
+                                                showPresetMenu = false
+                                                val body = com.openminis.app.agent.PromptInjectStore.loadPreset(
+                                                    context,
+                                                    presetId,
+                                                )
+                                                if (body != null) {
+                                                    userPromptFragment = body
+                                                    userPromptFragmentTouched = true
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (userPromptFragment.isNotBlank()) {
+                            MinisTextButton(
+                                onClick = {
+                                    userPromptFragment = ""
+                                    userPromptFragmentTouched = true
+                                },
+                            ) {
+                                Text(stringResource(R.string.modeldetail_clear_fragment))
+                            }
+                        }
+                    }
+                }
             }
         }
 

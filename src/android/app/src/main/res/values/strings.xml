@@ -1484,6 +1484,9 @@
     <string name="modeldetail_section_user_prompt_fragment">System Prompt Fragment</string>
     <string name="modeldetail_user_prompt_fragment_footer">Appended at the very end of this model\'s system prompt, every turn. Leave empty for none. Typical use: per-model persona or behaviour tuning that should only apply when this model is active — switching models swaps the fragment with the model.</string>
     <string name="modeldetail_user_prompt_fragment_placeholder">Optional extra instructions for this model only…</string>
+    <string name="modeldetail_fill_from_preset">Fill from Preset</string>
+    <string name="modeldetail_no_presets_yet">No presets saved yet</string>
+    <string name="modeldetail_clear_fragment">Clear</string>
     <string name="modeldetail_context_window">Context Window</string>
     <string name="modeldetail_thinking">Thinking</string>
     <string name="modeldetail_capabilities_footer">Context window and max output tokens (in tokens). Leave empty to use provider defaults. Enable Thinking for models that support extended reasoning.</string>

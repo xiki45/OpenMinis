@@ -1668,6 +1668,7 @@ struct ModelEntryDetailSheet: View {
     @State private var supportsThinking: Bool = false
     @State private var maxTokensText: String = ""
     @State private var userPromptFragmentText: String = ""
+    @State private var availablePresetIds: [String] = []
     /// [T-ios-model-quick-test] Presents the modality-matched Quick Test sheet.
     @State private var showQuickTest: Bool = false
     @State private var showForceThinkingAlert: Bool = false
@@ -1828,6 +1829,25 @@ struct ModelEntryDetailSheet: View {
                                 SystemPromptProseStore.isOverLimit(userPromptFragmentText) ? .red : .secondary
                             )
                         Spacer()
+                        Menu {
+                            if availablePresetIds.isEmpty {
+                                Text(AppLocalized("No presets saved yet"))
+                            } else {
+                                ForEach(availablePresetIds, id: \.self) { id in
+                                    Button(id) {
+                                        if let body = PromptInjectStore.loadPreset(
+                                            id: id,
+                                            in: AIChatViewModel.minisMemoryPersistentDir
+                                        ) {
+                                            userPromptFragmentText = body
+                                        }
+                                    }
+                                }
+                            }
+                        } label: {
+                            Label(AppLocalized("Fill from Preset"), systemImage: "bookmark")
+                                .font(.caption)
+                        }
                         if !userPromptFragmentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             Button(AppLocalized("Clear")) {
                                 userPromptFragmentText = ""
@@ -2045,6 +2065,9 @@ struct ModelEntryDetailSheet: View {
             maxTokensText = ""
         }
         userPromptFragmentText = effective.userPromptFragment ?? ""
+        availablePresetIds = PromptInjectStore.listPresetIds(
+            in: AIChatViewModel.minisMemoryPersistentDir
+        )
     }
 
     private func resetToDefault() {

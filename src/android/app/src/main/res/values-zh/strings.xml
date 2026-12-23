@@ -1381,6 +1381,9 @@
     <string name="modeldetail_section_user_prompt_fragment">系统提示词片段</string>
     <string name="modeldetail_user_prompt_fragment_footer">每轮都会追加到这个模型系统提示词的末尾。留空表示不加。典型用途：只在该模型生效的人格或行为调优——切换模型时片段随模型一起换。</string>
     <string name="modeldetail_user_prompt_fragment_placeholder">仅对这个模型生效的可选附加指令…</string>
+    <string name="modeldetail_fill_from_preset">从预设填入</string>
+    <string name="modeldetail_no_presets_yet">暂无已保存的预设</string>
+    <string name="modeldetail_clear_fragment">清空</string>
     <string name="modeldetail_context_window">上下文窗口</string>
     <string name="modeldetail_thinking">思考</string>
     <string name="modeldetail_capabilities_footer">上下文窗口和最大输出 Token 数（以 tokens 计）。留空使用服务商默认值。对支持扩展推理的模型启用思考模式。</string>
